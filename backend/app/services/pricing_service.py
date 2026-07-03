@@ -104,10 +104,11 @@ def _find_matching_option(options: Any, selected_value: Any) -> Optional[Dict[st
                 )
                 if opt_val is not None and str(opt_val).lower() == str_match:
                     return opt
-                # Fallback check against option label
                 opt_label = opt.get("label") or opt.get("name")
                 if opt_label is not None and str(opt_label).lower() == str_match:
                     return opt
+            elif opt is not None and str(opt).lower() == str_match:
+                return {"value": opt, "label": str(opt), "price_delta": 0}
 
     elif isinstance(options, dict):
         opt = options.get(val_to_match) or options.get(str(val_to_match))
@@ -181,6 +182,9 @@ def calculate_price(
             # Ignore unknown attributes not defined in schema
             continue
 
+        if attr_def.get("is_active") is False or str(attr_def.get("is_active")).lower() in ("false", "0"):
+            continue
+
         attr_type = str(attr_def.get("type", "")).lower().strip()
         attr_label = str(attr_def.get("label") or attr_def.get("name") or attr_key)
 
@@ -234,6 +238,13 @@ def calculate_price(
         # C) Numerical formula attributes: slider, number
         elif attr_type in ("slider", "number", "range"):
             formula = attr_def.get("price_formula")
+            if not isinstance(formula, dict):
+                if attr_def.get("base_included_units") is not None and attr_def.get("rate_per_unit") is not None:
+                    formula = {
+                        "base_included_units": attr_def.get("base_included_units"),
+                        "rate_per_unit": attr_def.get("rate_per_unit"),
+                        "unit": attr_def.get("unit") or attr_def.get("unit_label")
+                    }
             if isinstance(formula, dict):
                 base_included = formula.get("base_included_units", 0)
                 rate = formula.get("rate_per_unit", 0)
@@ -241,7 +252,7 @@ def calculate_price(
 
                 if extra_units > 0:
                     total += float(extra_cost)
-                    unit_name = attr_def.get("unit") or attr_def.get("unit_label") or formula.get("unit") or "units"
+                    unit_name = attr_def.get("unit") or attr_def.get("unit_label") or formula.get("unit") or formula.get("unit_label") or "units"
                     breakdown.append({
                         "key": str(attr_key),
                         "label": f"{attr_label}: +{extra_units} {unit_name}",

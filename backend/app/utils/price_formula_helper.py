@@ -26,6 +26,9 @@ def calculate_formula_price(
         Tuple[Union[int, float], Union[int, float]]: A tuple of (extra_units, extra_cost).
         If value <= base_included_units or inputs are invalid, returns (0, 0).
     """
+    if isinstance(value, bool) or isinstance(base_included_units, bool) or isinstance(rate_per_unit, bool):
+        return 0, 0
+
     try:
         val_num = float(value)
         base_num = float(base_included_units)

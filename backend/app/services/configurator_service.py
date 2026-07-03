@@ -24,7 +24,7 @@ def _get_attribute_map(schema: Any) -> Dict[str, Dict[str, Any]]:
     elif isinstance(schema, list):
         for item in schema:
             if isinstance(item, dict):
-                key = item.get("key") or item.get("id") or item.get("name")
+                key = item.get("key") or item.get("id") or item.get("name") or item.get("attribute_key")
                 if key is not None:
                     attr_map[str(key)] = item
     return attr_map
@@ -67,7 +67,7 @@ def validate_attributes(category: Dict[str, Any], selected_attributes: Dict[str,
         attr_def = attr_map[sel_key]
 
         # Check if disabled by admin
-        if attr_def.get("is_active") is False:
+        if attr_def.get("is_active") is False or str(attr_def.get("is_active")).lower() in ("false", "0"):
             errors[str(sel_key)] = f"Attribute '{sel_key}' is currently disabled."
             continue
 
@@ -105,6 +105,9 @@ def validate_attributes(category: Dict[str, Any], selected_attributes: Dict[str,
                         if opt_lbl is not None and str(opt_lbl).lower() == str(sel_val).lower():
                             matched = True
                             break
+                    elif opt is not None and str(opt).lower() == str(sel_val).lower():
+                        matched = True
+                        break
             elif isinstance(options, dict):
                 if str(sel_val) in options or str(sel_val).lower() in [str(k).lower() for k in options.keys()]:
                     matched = True
@@ -119,33 +122,39 @@ def validate_attributes(category: Dict[str, Any], selected_attributes: Dict[str,
 
         # 4.1 Numerical bounds check for slider / number
         elif attr_type in ("slider", "number", "range"):
-            try:
-                num_val = float(sel_val)
-                min_val = attr_def.get("min")
-                max_val = attr_def.get("max")
-
-                if min_val is not None and num_val < float(min_val):
-                    errors[str(sel_key)] = f"Value for '{attr_label}' must be at least {min_val}."
-                if max_val is not None and num_val > float(max_val):
-                    errors[str(sel_key)] = f"Value for '{attr_label}' must not exceed {max_val}."
-            except (ValueError, TypeError):
+            if isinstance(sel_val, bool):
                 errors[str(sel_key)] = f"Attribute '{attr_label}' must be numeric."
+            else:
+                try:
+                    num_val = float(sel_val)
+                    min_val = attr_def.get("min")
+                    max_val = attr_def.get("max")
+
+                    if min_val is not None and num_val < float(min_val):
+                        errors[str(sel_key)] = f"Value for '{attr_label}' must be at least {min_val}."
+                    if max_val is not None and num_val > float(max_val):
+                        errors[str(sel_key)] = f"Value for '{attr_label}' must not exceed {max_val}."
+                except (ValueError, TypeError):
+                    errors[str(sel_key)] = f"Attribute '{attr_label}' must be numeric."
 
         # 4.1 Server-side max length check for text_input
         elif attr_type in ("text_input", "text", "textarea"):
-            max_len = attr_def.get("max_length", 60)
-            try:
-                max_len_int = int(max_len)
-            except (ValueError, TypeError):
-                max_len_int = 60
-            if len(str(sel_val)) > max_len_int:
-                errors[str(sel_key)] = f"Text input for '{attr_label}' exceeds maximum length of {max_len_int} characters."
+            if isinstance(sel_val, (list, dict)):
+                errors[str(sel_key)] = f"Attribute '{attr_label}' must be text."
+            else:
+                max_len = attr_def.get("max_length", 60)
+                try:
+                    max_len_int = int(max_len)
+                except (ValueError, TypeError):
+                    max_len_int = 60
+                if len(str(sel_val)) > max_len_int:
+                    errors[str(sel_key)] = f"Text input for '{attr_label}' exceeds maximum length of {max_len_int} characters."
 
     # 2. Check required attributes
     for attr_key, attr_def in attr_map.items():
-        if attr_def.get("is_active") is False:
+        if attr_def.get("is_active") is False or str(attr_def.get("is_active")).lower() in ("false", "0"):
             continue
-        if attr_def.get("required") is True or str(attr_def.get("required")).lower() == "true":
+        if attr_def.get("required") is True or str(attr_def.get("required")).lower() in ("true", "1"):
             sel_val = selected_attributes.get(attr_key)
             if sel_val is None or sel_val == "":
                 attr_label = str(attr_def.get("label") or attr_def.get("name") or attr_key)
