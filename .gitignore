@@ -1,0 +1,22 @@
+# Dependencies
+**/node_modules/
+**/venv/
+.pnp
+.pnp.*
+
+# Next.js Build Outputs
+**/.next/
+**/out/
+**/build/
+
+# Python Cache & DB Fallbacks
+**/__pycache__/
+*.pyc
+backend/db_fallback.json
+
+# IDEs & System Files
+.idea/
+.vscode/
+.DS_Store
+*.pem
+*.log
