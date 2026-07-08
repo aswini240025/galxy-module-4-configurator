@@ -1,1 +1,0 @@
-# galxy-module-4-configurator
